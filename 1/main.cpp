@@ -28,8 +28,8 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle)
     // Create the model matrix for rotating the triangle around the Z axis.
     // Then return it.
     float rotation_radian = rotation_angle * MY_PI / 180;
-    model = Eigen::AngleAxisf(rotation_radian, Eigen::Vector3f::UnitZ()).toRotationMatrix();
-
+    Eigen::Matrix3f rotateMat = Eigen::AngleAxisf(rotation_radian, Eigen::Vector3f::UnitZ()).toRotationMatrix();
+    model.block<3,3>(0,0) = rotateMat;
     return model;
 }
 
@@ -44,6 +44,26 @@ Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio,
     // Create the projection matrix for the given parameters.
     // Then return it.
 
+    // perspect->orthogonal matrix
+    Eigen::Matrix4f pers2OrtMatrix = Eigen::Matrix4f::Identity();
+    pers2OrtMatrix
+        << zNear , 0.0f , 0.0f, 0.0f,
+           0.0f, zNear, 0.0f, 0.0f,
+           0.0f, 0.0f, zNear+zFar, -zNear * zFar,
+           0.0f, 0.0f, 1.0f, 0.0f;
+    Eigen::Matrix4f orthogonalMatrix = Eigen::Matrix4f::Identity();
+    const float r = tanf(eye_fov * MY_PI / 360) * zNear * 2;
+    const float t = r * aspect_ratio;
+    const float l = -r;
+    const float b = -t;
+
+    orthogonalMatrix <<
+        2/(r - l), 0.0f, 0.0f, -(r + l) * 0.5,
+        0.0f, 2/(t - b) * 0.5, 0.0f, -(t + b) * 0.5,
+        0.0f, 0.0f, 2/ (zNear - zFar), -(zFar + zNear) * 0.5,
+        0.0f, 0.0f, 0.0f, 1.0f;
+
+    projection = pers2OrtMatrix * orthogonalMatrix;
     return projection;
 }
 
@@ -98,6 +118,7 @@ int main(int argc, const char** argv)
 
         r.set_model(get_model_matrix(angle));
         r.set_view(get_view_matrix(eye_pos));
+        get_projection_matrix(45, 1, 0.1, 50);
         r.set_projection(get_projection_matrix(45, 1, 0.1, 50));
 
         r.draw(pos_id, ind_id, rst::Primitive::Triangle);
